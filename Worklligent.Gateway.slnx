@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="gateway-adapter-grpc-tests/Worklligent.Gateway.Adapter.Grpc.Tests.csproj" />
+  <Project Path="gateway-adapter-grpc/Worklligent.Gateway.Adapter.Grpc.csproj" />
+  <Project Path="gateway-application/Worklligent.Gateway.Application.csproj" />
+  <Project Path="gateway-architecture-tests/Worklligent.Gateway.ArchitectureTests.csproj" />
+  <Project Path="gateway-bootstrap/Worklligent.Gateway.Bootstrap.csproj" />
+</Solution>
