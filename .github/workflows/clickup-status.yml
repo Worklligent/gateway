@@ -1,0 +1,79 @@
+
+name: Update ClickUp Task Status
+
+on:
+  pull_request:
+    types:
+      - opened
+      - reopened
+      - closed
+
+permissions:
+  contents: read
+
+jobs:
+  update-clickup-status:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Determine ClickUp status
+        id: status
+        shell: bash
+        env:
+          EVENT_ACTION: ${{ github.event.action }}
+          PR_MERGED: ${{ github.event.pull_request.merged }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+        run: |
+          if [[ ! "$HEAD_REF" =~ ^CU-([A-Za-z0-9]+)_(.+)$ ]]; then
+            echo "Branch name does not follow CU-<id>_<short-slug>"
+            echo "Received: $HEAD_REF"
+            exit 1
+          fi
+
+          TASK_ID="${BASH_REMATCH[1]}"
+
+          case "$EVENT_ACTION" in
+            opened|reopened)
+              STATUS="In Review"
+              ;;
+            closed)
+              if [[ "$PR_MERGED" == "true" ]]; then
+                STATUS="Verifying"
+              else
+                STATUS="In Progress"
+              fi
+              ;;
+            *)
+              echo "Unsupported event: $EVENT_ACTION"
+              exit 1
+              ;;
+          esac
+
+          echo "task_id=$TASK_ID" >> "$GITHUB_OUTPUT"
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+
+          echo "ClickUp Task ID: $TASK_ID"
+          echo "New status: $STATUS"
+
+      - name: Update ClickUp task
+        env:
+          CLICKUP_API_TOKEN: ${{ secrets.CLICKUP_API_TOKEN }}
+          TASK_ID: ${{ steps.status.outputs.task_id }}
+          STATUS: ${{ steps.status.outputs.status }}
+        shell: bash
+        run: |
+          if [[ -z "$CLICKUP_API_TOKEN" ]]; then
+            echo "CLICKUP_API_TOKEN secret is missing."
+            exit 1
+          fi
+
+          RESPONSE=$(curl --silent --show-error --fail-with-body \
+            --request PUT \
+            --url "https://api.clickup.com/api/v2/task/${TASK_ID}" \
+            --header "Authorization: ${CLICKUP_API_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "$(jq -n --arg status "$STATUS" '{status: $status}')")
+
+          echo "ClickUp API response:"
+          echo "$RESPONSE"
+          echo "Task ${TASK_ID} updated to ${STATUS}"
