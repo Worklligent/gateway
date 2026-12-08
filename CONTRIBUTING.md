@@ -17,35 +17,16 @@ Repository-specific build, test, and code-style instructions should be documente
 Create a separate branch for each ClickUp task. Use this format:
 
 ```text
-<type>/CU-<clickup-task-id>-<short-description>
+CU-<clickup-task-id>_<short-description>
 ```
 
 Examples:
 
 ```text
-feature/CU-123r7ktkfn7-user-auth
-fix/CU-123r7ktkfn7-login-error
-docs/CU-123r7ktkfn7-api-documentation
-test/CU-123r7ktkfn7-auth-tests
-refactor/CU-123r7ktkfn7-cleanup
-ci/CU-123r7ktkfn7-github-actions
-chore/CU-123r7ktkfn7-update-config
+CU-123r7ktkfn7_user-auth
 ```
-
-Allowed branch types:
-
-| Type | Use it for |
-|---|---|
-| `feature` | A new feature |
-| `fix` | A bug fix |
-| `docs` | Documentation-only changes |
-| `test` | Adding or updating tests |
-| `refactor` | Code restructuring without intended behavior changes |
-| `ci` | CI/CD configuration and workflows |
-| `chore` | Maintenance and repository housekeeping |
-
 Guidelines:
-- Use lowercase letters and hyphens.
+- It is `_` not `-`
 - Keep the description short and meaningful.
 - Include the ClickUp task ID exactly as shown in ClickUp.
 - Do not commit directly to the default branch.
