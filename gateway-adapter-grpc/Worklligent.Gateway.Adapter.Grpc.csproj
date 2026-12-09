@@ -1,15 +1,15 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
     <ProjectReference Include="..\gateway-application\Worklligent.Gateway.Application.csproj" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Worklligent.Protobuf.Contracts" Version="1.0.0" />
+    <PackageReference Include="Worklligent.Protobuf.Contracts" Version="2.0.0" />
   </ItemGroup>
 
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
