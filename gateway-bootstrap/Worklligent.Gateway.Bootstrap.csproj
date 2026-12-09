@@ -3,6 +3,10 @@
   <ItemGroup>
     <ProjectReference Include="..\gateway-application\Worklligent.Gateway.Application.csproj" />
     <ProjectReference Include="..\gateway-adapter-grpc\Worklligent.Gateway.Adapter.Grpc.csproj" />
+    <ProjectReference Include="..\gateway-adapter-coordination\Worklligent.Gateway.Adapter.Coordination.csproj" />
+    <ProjectReference Include="..\gateway-adapter-sme-client\Worklligent.Gateway.Adapter.SmeClient.csproj" />
+    <ProjectReference Include="..\gateway-adapter-taskqueue\Worklligent.Gateway.Adapter.TaskQueue.csproj" />
+    <ProjectReference Include="..\gateway-adapter-redis\Worklligent.Gateway.Adapter.Redis.csproj" />
   </ItemGroup>
 
   <ItemGroup>
