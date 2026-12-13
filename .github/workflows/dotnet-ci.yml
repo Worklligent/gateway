@@ -21,7 +21,7 @@ jobs:
         with:
           global-json-file: global.json
           cache: true
-          cache-dependency-path: '**/packages.lock.json'
+          cache-dependency-path: '**/*.csproj'
 
       - name: Verify SDK
         run: |
@@ -46,13 +46,14 @@ jobs:
         run: dotnet build Worklligent.Gateway.slnx --no-restore -c Release
 
       - name: Test
+        id: test
         run: |
           dotnet test Worklligent.Gateway.slnx --no-build -c Release \
             --logger "trx;LogFilePrefix=test-results" \
             --results-directory ./TestResults
 
       - name: Test Summary
-        if: always()
+        if: always() && steps.test.outcome != 'skipped'
         shell: pwsh
         run: |
           $files = @(Get-ChildItem ./TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue)
@@ -92,7 +93,7 @@ jobs:
           if ($total -eq 0) { throw "TRX files contain no tests" }
 
       - name: Upload Test Reports
-        if: always()
+        if: always() && steps.test.outcome != 'skipped'
         uses: actions/upload-artifact@v4
         with:
           name: dotnet-test-reports
