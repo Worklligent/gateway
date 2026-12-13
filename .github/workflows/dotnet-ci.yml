@@ -80,3 +80,10 @@ jobs:
         Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Total | $total |"
         Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Passed | $passed |"
         Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Failed | $failed |"
+    - name: Upload Test Reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: dotnet-test-reports
+        path: TestResults/**/*.trx
+        if-no-files-found: warn
