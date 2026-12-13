@@ -18,14 +18,22 @@ public partial class Program
     {
         var builder = WebApplication.CreateBuilder(args);
         builder.Services.AddGrpc();
-        builder.Services.Configure<GatewayDeploymentOptions>(builder.Configuration.GetSection("Gateway"));
+        builder.Services.AddOptions<GatewayDeploymentOptions>()
+            .Bind(builder.Configuration.GetSection("Gateway"));
+            builder.Services.AddOptions<GatewayDeploymentOptions>()
+    .Bind(builder.Configuration.GetSection("Gateway"));
         builder.Services.AddSingleton<GatewayRuntimeState>();
         builder.Services.AddSingleton<GatewayRuntimeInitializer>();
-        builder.Services.AddSingleton<ICoordinationSource, ZooKeeperCoordinationSource>();
+        builder.Services.AddSingleton<ICoordinationSource>(services =>
+        {
+            var zk = services.GetRequiredService<IOptions<GatewayDeploymentOptions>>().Value.ZooKeeper;
+            return new ZooKeeperCoordinationSource(zk.ConnectionString, zk.SessionTimeoutMs,
+                TimeSpan.FromMilliseconds(zk.ConnectTimeoutMs), services.GetRequiredService<GatewayRuntimeState>());
+        });
         builder.Services.AddSingleton<ISmeClientManager, SmeClientManager>();
         builder.Services.AddSingleton<ITaskQueueClientManager, TaskQueueClientManager>();
         builder.Services.AddSingleton<IWorkerRegistry>(services => new RedisWorkerRegistry(
-            services.GetRequiredService<IOptions<GatewayDeploymentOptions>>().Value.RedisConnectionString));
+            services.GetRequiredService<IOptions<GatewayDeploymentOptions>>().Value.Redis.ConnectionString));
         builder.Services.AddHostedService<GatewayRuntimeHostedService>();
 
         var app = builder.Build();

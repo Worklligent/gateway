@@ -1,5 +1,3 @@
-//002
-
 using Worklligent.Gateway.Application.Runtime.Models;
 
 namespace Worklligent.Gateway.Adapter.Grpc.Tests.WL_GW_002;
@@ -61,6 +59,7 @@ public class GatewayRuntimeSnapshotTests
     [InlineData(null)]
     [InlineData(0)]
     [InlineData(-1)]
+    [InlineData(32768)]
     public void CoreRoutingReady_IsFalse_WhenShardCountIsInvalid(int? shardCount)
     {
         var state = new GatewayRuntimeSnapshot

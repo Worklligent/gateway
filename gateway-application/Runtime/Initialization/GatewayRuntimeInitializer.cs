@@ -34,10 +34,10 @@ public sealed class GatewayRuntimeInitializer(
             state.Update(snapshot => snapshot with
             {
                 SharedConfigurationLoaded = true,
-                ShardCount = shardCount > 0 ? shardCount : null
+                ShardCount = shardCount is > 0 and <= short.MaxValue ? shardCount : null
             });
 
-            if (shardCount <= 0)
+            if (shardCount is <= 0 or > short.MaxValue)
             {
                 return;
             }
