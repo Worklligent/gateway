@@ -39,3 +39,44 @@ jobs:
           --configfile nuget.config
     - name: Build
       run: dotnet build Worklligent.Gateway.slnx --no-restore -c Release
+    - name: Run Tests
+      id: tests
+      run: |
+        dotnet test Worklligent.Gateway.slnx \
+          --no-build \
+          -c Release \
+          --logger "trx" \
+          --results-directory ./TestResults
+    - name: Generate Test Summary
+      if: always()
+      shell: pwsh
+      run: |
+        $total = 0
+        $passed = 0
+        $failed = 0
+
+        $trxFiles = Get-ChildItem -Path ./TestResults -Filter '*.trx' -Recurse
+
+        if ($trxFiles.Count -eq 0) {
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## Test Execution Summary"
+            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "No TRX files found. Test reports were not generated."
+            throw "No TRX files found"
+        }
+        else {
+            foreach ($file in $trxFiles) {
+                [xml]$xml = Get-Content -Path $file.FullName -Raw
+                $counters = $xml.ResultSummary.Counters
+
+                $total += [int]$counters.total
+                $passed += [int]$counters.passed
+                $failed += [int]$counters.failed
+            }
+        }
+
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## Test Execution Summary"
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ""
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Metric | Count |"
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "|---|---:|"
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Total | $total |"
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Passed | $passed |"
+        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Failed | $failed |"
