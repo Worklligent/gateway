@@ -1,0 +1,41 @@
+name: .Net ci 
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  dotnet-ci:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v4
+    - name: Setup .NET
+      uses: actions/setup-dotnet@v4
+      with:
+        global-json-file: global.json
+    - name: verify SDK
+      run: |
+        INSTALLED_VERSION=$(dotnet --version)
+        echo "$INSTALLED_VERSION"
+
+    - name: Configure GitHub Packages Authentication
+      env:
+        GITHUB_ACTOR: ${{ github.actor }}
+        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        dotnet nuget update source github \
+          --username "$GITHUB_ACTOR" \
+          --password "$GITHUB_TOKEN" \
+          --store-password-in-clear-text \
+          --configfile nuget.config 
+      
+    - name: Restore Dependencies
+      run: |
+        dotnet restore Worklligent.Gateway.slnx \
+          --configfile nuget.config
+    - name: Build
+      run: dotnet build Worklligent.Gateway.slnx --no-restore -c Release
