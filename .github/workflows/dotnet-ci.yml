@@ -51,54 +51,37 @@ jobs:
       if: always()
       shell: pwsh
       run: |
-        $total = 0
-        $passed = 0
-        $failed = 0
+        $trxFiles = @(Get-ChildItem -Path ./TestResults -Filter '*.trx' -Recurse -ErrorAction SilentlyContinue)
 
-        $trxFiles = Get-ChildItem -Path ./TestResults -Filter '*.trx' -Recurse -ErrorAction SilentlyContinue
-
-        if (-not $trxFiles -or $trxFiles.Count -eq 0) {
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## Test Execution Summary"
-            Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "No TRX files found. Test reports were not generated."
+        if ($trxFiles.Count -eq 0) {
+            "## Test Execution Summary`n`nNo TRX files found. Test reports were not generated." >> $env:GITHUB_STEP_SUMMARY
             throw "No TRX files found"
         }
 
-        $namespaceUri = "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"
+        $total = 0; $passed = 0; $failed = 0; $skipped = 0
 
         foreach ($file in $trxFiles) {
-            Write-Host "Processing: $($file.Name)"
+            [xml]$xml = Get-Content -LiteralPath $file.FullName -Raw
+            $c = $xml.TestRun.ResultSummary.Counters
 
-            [xml]$xml = Get-Content -Path $file.FullName -Raw
-
-            $namespace = New-Object System.Xml.XmlNamespaceManager($xml.NameTable)
-            $namespace.AddNamespace("trx", $namespaceUri)
-
-            $counters = $xml.SelectSingleNode("//trx:ResultSummary/trx:Counters", $namespace)
-
-            if ($null -eq $counters) {
-                throw "Counters element not found in $($file.Name)"
-            }
-
-            $fileTotal = [int]$counters.GetAttribute("total")
-            $filePassed = [int]$counters.GetAttribute("passed")
-            $fileFailed = [int]$counters.GetAttribute("failed")
-
-            Write-Host "Total: $fileTotal | Passed: $filePassed | Failed: $fileFailed"
-
-            $total += $fileTotal
-            $passed += $filePassed
-            $failed += $fileFailed
+            $total   += [int]$c.total
+            $passed  += [int]$c.passed
+            $failed  += [int]$c.failed + [int]$c.error + [int]$c.timeout + [int]$c.aborted
+            $skipped += [int]$c.total - [int]$c.executed
         }
 
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "## Test Execution Summary"
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value ""
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Metric | Count |"
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "|---|---:|"
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Total | $total |"
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Passed | $passed |"
-        Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "| Failed | $failed |"
+        @(
+            "## Test Execution Summary"
+            ""
+            "| Metric | Count |"
+            "|---|---:|"
+            "| Total | $total |"
+            "| Passed | $passed |"
+            "| Failed | $failed |"
+            "| Skipped | $skipped |"
+        ) >> $env:GITHUB_STEP_SUMMARY
 
-        Write-Host "Final Results: Total=$total, Passed=$passed, Failed=$failed"
+        if ($total -eq 0) { throw "TRX files contain no tests" }
     - name: Upload Test Reports
       if: always()
       uses: actions/upload-artifact@v4
