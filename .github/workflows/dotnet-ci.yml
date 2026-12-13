@@ -1,8 +1,12 @@
-name: .Net ci 
+name: .NET CI
+
 on:
   push:
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
+  workflow_dispatch:
+
 permissions:
   contents: read
   packages: read
@@ -11,81 +15,86 @@ jobs:
   dotnet-ci:
     runs-on: ubuntu-latest
     steps:
-    - name: Checkout
-      uses: actions/checkout@v4
-    - name: Setup .NET
-      uses: actions/setup-dotnet@v4
-      with:
-        global-json-file: global.json
-    - name: verify SDK
-      run: |
-        INSTALLED_VERSION=$(dotnet --version)
-        echo "$INSTALLED_VERSION"
+      - uses: actions/checkout@v4
 
-    - name: Configure GitHub Packages Authentication
-      env:
-        GITHUB_ACTOR: ${{ github.actor }}
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      run: |
-        dotnet nuget update source github \
-          --username "$GITHUB_ACTOR" \
-          --password "$GITHUB_TOKEN" \
-          --store-password-in-clear-text \
-          --configfile nuget.config 
-      
-    - name: Restore Dependencies
-      run: |
-        dotnet restore Worklligent.Gateway.slnx \
-          --configfile nuget.config
-    - name: Build
-      run: dotnet build Worklligent.Gateway.slnx --no-restore -c Release
-    - name: Run Tests
-      id: tests
-      run: |
-        dotnet test Worklligent.Gateway.slnx \
-          --no-build \
-          -c Release \
-          --logger "trx" \
-          --results-directory ./TestResults
-    - name: Generate Test Summary
-      if: always()
-      shell: pwsh
-      run: |
-        $trxFiles = @(Get-ChildItem -Path ./TestResults -Filter '*.trx' -Recurse -ErrorAction SilentlyContinue)
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: '**/packages.lock.json'
 
-        if ($trxFiles.Count -eq 0) {
-            "## Test Execution Summary`n`nNo TRX files found. Test reports were not generated." >> $env:GITHUB_STEP_SUMMARY
-            throw "No TRX files found"
-        }
+      - name: Verify SDK
+        run: |
+          version=$(dotnet --version)
+          echo "$version"
+          [[ "$version" == 10.0.* ]]
 
-        $total = 0; $passed = 0; $failed = 0; $skipped = 0
+      - name: Configure GitHub Packages Authentication
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          dotnet nuget update source github \
+            --username "$GITHUB_ACTOR" \
+            --password "$GITHUB_TOKEN" \
+            --store-password-in-clear-text \
+            --configfile nuget.config
 
-        foreach ($file in $trxFiles) {
-            [xml]$xml = Get-Content -LiteralPath $file.FullName -Raw
-            $c = $xml.TestRun.ResultSummary.Counters
+      - name: Restore
+        run: dotnet restore Worklligent.Gateway.slnx --configfile nuget.config
 
-            $total   += [int]$c.total
-            $passed  += [int]$c.passed
-            $failed  += [int]$c.failed + [int]$c.error + [int]$c.timeout + [int]$c.aborted
-            $skipped += [int]$c.total - [int]$c.executed
-        }
+      - name: Build
+        run: dotnet build Worklligent.Gateway.slnx --no-restore -c Release
 
-        @(
-            "## Test Execution Summary"
-            ""
-            "| Metric | Count |"
-            "|---|---:|"
-            "| Total | $total |"
-            "| Passed | $passed |"
-            "| Failed | $failed |"
-            "| Skipped | $skipped |"
-        ) >> $env:GITHUB_STEP_SUMMARY
+      - name: Test
+        run: |
+          dotnet test Worklligent.Gateway.slnx --no-build -c Release \
+            --logger "trx;LogFilePrefix=test-results" \
+            --results-directory ./TestResults
 
-        if ($total -eq 0) { throw "TRX files contain no tests" }
-    - name: Upload Test Reports
-      if: always()
-      uses: actions/upload-artifact@v4
-      with:
-        name: dotnet-test-reports
-        path: TestResults/**/*.trx
-        if-no-files-found: warn
+      - name: Test Summary
+        if: always()
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem ./TestResults -Filter *.trx -Recurse -ErrorAction SilentlyContinue)
+          if ($files.Count -eq 0) {
+              "## Test Execution Summary`n`nNo TRX files found." >> $env:GITHUB_STEP_SUMMARY
+              throw "No TRX files found"
+          }
+
+          $total = 0; $passed = 0; $executed = 0; $failures = @()
+          foreach ($file in $files) {
+              [xml]$xml = Get-Content -LiteralPath $file.FullName -Raw
+              $c = $xml.TestRun.ResultSummary.Counters
+              $total += [int]$c.total
+              $passed += [int]$c.passed
+              $executed += [int]$c.executed
+              $failures += @($xml.TestRun.Results.UnitTestResult |
+                  Where-Object { $_.outcome -in 'Failed', 'Error', 'Timeout', 'Aborted' } |
+                  ForEach-Object { $_.testName })
+          }
+
+          @(
+              "## Test Execution Summary"
+              ""
+              "| Total | Passed | Failed | Skipped |"
+              "|---:|---:|---:|---:|"
+              "| $total | $passed | $($failures.Count) | $($total - $executed) |"
+          ) >> $env:GITHUB_STEP_SUMMARY
+
+          if ($failures.Count -gt 0) {
+              "`n### Failing tests`n" >> $env:GITHUB_STEP_SUMMARY
+              foreach ($name in $failures) {
+                  "- ``$name``" >> $env:GITHUB_STEP_SUMMARY
+                  Write-Host "::error::Test failed: $name"
+              }
+          }
+
+          if ($total -eq 0) { throw "TRX files contain no tests" }
+
+      - name: Upload Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dotnet-test-reports
+          path: TestResults/**/*.trx
+          if-no-files-found: warn
