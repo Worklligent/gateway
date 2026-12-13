@@ -2,7 +2,7 @@ name: .Net ci
 on:
   push:
   pull_request:
-
+    branches: [ "main" ]
 permissions:
   contents: read
   packages: read
@@ -39,3 +39,53 @@ jobs:
           --configfile nuget.config
     - name: Build
       run: dotnet build Worklligent.Gateway.slnx --no-restore -c Release
+    - name: Run Tests
+      id: tests
+      run: |
+        dotnet test Worklligent.Gateway.slnx \
+          --no-build \
+          -c Release \
+          --logger "trx" \
+          --results-directory ./TestResults
+    - name: Generate Test Summary
+      if: always()
+      shell: pwsh
+      run: |
+        $trxFiles = @(Get-ChildItem -Path ./TestResults -Filter '*.trx' -Recurse -ErrorAction SilentlyContinue)
+
+        if ($trxFiles.Count -eq 0) {
+            "## Test Execution Summary`n`nNo TRX files found. Test reports were not generated." >> $env:GITHUB_STEP_SUMMARY
+            throw "No TRX files found"
+        }
+
+        $total = 0; $passed = 0; $failed = 0; $skipped = 0
+
+        foreach ($file in $trxFiles) {
+            [xml]$xml = Get-Content -LiteralPath $file.FullName -Raw
+            $c = $xml.TestRun.ResultSummary.Counters
+
+            $total   += [int]$c.total
+            $passed  += [int]$c.passed
+            $failed  += [int]$c.failed + [int]$c.error + [int]$c.timeout + [int]$c.aborted
+            $skipped += [int]$c.total - [int]$c.executed
+        }
+
+        @(
+            "## Test Execution Summary"
+            ""
+            "| Metric | Count |"
+            "|---|---:|"
+            "| Total | $total |"
+            "| Passed | $passed |"
+            "| Failed | $failed |"
+            "| Skipped | $skipped |"
+        ) >> $env:GITHUB_STEP_SUMMARY
+
+        if ($total -eq 0) { throw "TRX files contain no tests" }
+    - name: Upload Test Reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: dotnet-test-reports
+        path: TestResults/**/*.trx
+        if-no-files-found: warn
