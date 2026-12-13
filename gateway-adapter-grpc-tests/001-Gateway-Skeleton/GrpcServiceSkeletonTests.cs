@@ -1,3 +1,6 @@
+//001
+
+
 using System.Net;
 using Grpc.AspNetCore.Server;
 using Grpc.Core;
@@ -6,7 +9,7 @@ using Microsoft.AspNetCore.Routing;
 using Worklligent.Contracts.Api.V1;
 using Worklligent.Gateway.Adapter.Grpc.Services;
 
-namespace Worklligent.Gateway.Adapter.Grpc.Tests;
+namespace Worklligent.Gateway.Adapter.Grpc.Tests.WL_GW_001;
 
 public class GrpcServiceSkeletonTests
 {
